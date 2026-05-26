@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Endeavor Romania | Founder Pipeline</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    :root {
+      --blue: #003DA5;
+      --blue-light: #0051CC;
+      --blue-pale: #D5E3F7;
+      --bg: #F4F7FB;
+      --card: #FFFFFF;
+      --border: #DDE4EE;
+      --text: #1A1A2E;
+      --text-muted: #6B7280;
+      --green: #16A34A;
+      --yellow: #CA8A04;
+      --red: #DC2626;
+      --grey: #9CA3AF;
+      --sidebar-w: 360px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Segoe UI', Arial, sans-serif; background: var(--bg); color: var(--text); }
+
+    /* ── HEADER ── */
+    #header {
+      background: var(--blue);
+      color: #fff;
+      padding: 14px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      position: sticky;
+      top: 0;
+      z-index: 1000;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+    }
+    #header .brand { display: flex; align-items: center; gap: 12px; }
+    #header .brand-logo { font-size: 20px; font-weight: 800; letter-spacing: -0.5px; }
+    #header .brand-sub { font-size: 13px; opacity: 0.75; }
+    #stats { display: flex; gap: 20px; flex-wrap: wrap; }
+    .stat { text-align: center; }
+    .stat-val { font-size: 22px; font-weight: 700; line-height: 1; }
+    .stat-label { font-size: 11px; opacity: 0.7; text-transform: uppercase; letter-spacing: 0.5px; }
+    #updated { font-size: 12px; opacity: 0.65; align-self: center; }
+
+    /* ── MAP + SIDEBAR LAYOUT ── */
+    #map-section {
+      display: flex;
+      height: 480px;
+      border-bottom: 1px solid var(--border);
+    }
+    #map {
+      flex: 1;
+      min-width: 0;
+    }
+    #sidebar {
+      width: var(--sidebar-w);
+      background: var(--card);
+      border-left: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    #sidebar-header {
+      background: var(--blue);
+      color: #fff;
+      padding: 12px 16px;
+      font-size: 13px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    #sidebar-header .city-badge {
+      background: rgba(255,255,255,0.2);
+      padding: 2px 10px;
+      border-radius: 12px;
+      font-size: 12px;
+    }
+    #sidebar-list {
+      overflow-y: auto;
+      flex: 1;
+      padding: 8px;
+    }
+    .sidebar-empty {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100%;
+      color: var(--text-muted);
+      font-size: 13px;
+      text-align: center;
+      padding: 24px;
+      gap: 8px;
+    }
+    .sidebar-empty .icon { font-size: 36px; opacity: 0.4; }
+
+    /* ── COMPANY CARD (sidebar) ── */
+    .company-card {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      margin-bottom: 8px;
+      background: #fff;
+      cursor: pointer;
+      transition: box-shadow 0.15s, border-color 0.15s;
+    }
+    .company-card:hover { box-shadow: 0 2px 10px rgba(0,61,165,0.1); border-color: var(--blue-light); }
+    .company-card .cc-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 4px; }
+    .company-card .cc-name { font-weight: 700; font-size: 14px; color: var(--text); }
+    .company-card .cc-founder { font-size: 12px; color: var(--text-muted); margin-bottom: 6px; }
+    .company-card .cc-badges { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+    .badge {
+      padding: 2px 8px;
+      border-radius: 10px;
+      font-size: 11px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .badge-stage-ipo     { background: #FEE2E2; color: #991B1B; }
+    .badge-stage-series-b,
+    .badge-stage-series-c { background: #EDE9FE; color: #6D28D9; }
+    .badge-stage-series-a { background: #DCFCE7; color: #166534; }
+    .badge-stage-seed,
+    .badge-stage-pre-seed { background: #DBEAFE; color: #1E40AF; }
+    .badge-stage-growth   { background: #FEF9C3; color: #854D0E; }
+    .badge-stage-bootstrap { background: #F1F5F9; color: #475569; }
+    .badge-stage-nia      { background: #F1F5F9; color: #475569; }
+    .traction-high   { background: #DCFCE7; color: #166534; }
+    .traction-medium { background: #FEF9C3; color: #854D0E; }
+    .traction-low    { background: #F1F5F9; color: #6B7280; }
+    .badge-intl      { background: #DBEAFE; color: #1E40AF; }
+    .badge-verify    { background: #FEF3C7; color: #92400E; }
+    .cc-amount { font-size: 12px; color: var(--blue); font-weight: 600; }
+    .cc-date   { font-size: 11px; color: var(--text-muted); }
+    .cc-sector { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+
+    /* ── FILTER BAR ── */
+    #filter-bar {
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      position: sticky;
+      top: 60px;
+      z-index: 900;
+    }
+    #filter-bar input, #filter-bar select {
+      padding: 6px 10px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 13px;
+      background: var(--bg);
+      color: var(--text);
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    #filter-bar input:focus, #filter-bar select:focus { border-color: var(--blue-light); }
+    #filter-bar input { width: 200px; }
+    #filter-count { font-size: 13px; color: var(--text-muted); margin-left: auto; }
+    .btn-clear {
+      padding: 6px 12px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 12px;
+      background: #fff;
+      cursor: pointer;
+      color: var(--text-muted);
+      transition: all 0.15s;
+    }
+    .btn-clear:hover { background: var(--blue); color: #fff; border-color: var(--blue); }
+
+    /* ── TABLE ── */
+    #table-section { padding: 16px 20px 40px; }
+    #table-title { font-size: 16px; font-weight: 700; color: var(--text); margin-bottom: 12px; }
+    #table-wrapper { overflow-x: auto; border-radius: 10px; border: 1px solid var(--border); background: var(--card); }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    thead { background: var(--blue); color: #fff; position: sticky; top: 0; }
+    thead th {
+      padding: 10px 14px;
+      text-align: left;
+      font-weight: 600;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      cursor: pointer;
+      user-select: none;
+      white-space: nowrap;
+    }
+    thead th:hover { background: var(--blue-light); }
+    thead th.sorted-asc::after  { content: " ▲"; font-size: 10px; }
+    thead th.sorted-desc::after { content: " ▼"; font-size: 10px; }
+    tbody tr { border-bottom: 1px solid var(--border); transition: background 0.1s; }
+    tbody tr:last-child { border-bottom: none; }
+    tbody tr:hover { background: #F0F4FB; }
+    tbody td { padding: 10px 14px; vertical-align: middle; }
+    .td-company { font-weight: 700; }
+    .td-company a { color: var(--blue); text-decoration: none; }
+    .td-company a:hover { text-decoration: underline; }
+    .td-source { font-size: 11px; color: var(--text-muted); }
+    .td-amount { font-weight: 600; color: var(--blue); white-space: nowrap; }
+    .td-date { color: var(--text-muted); white-space: nowrap; }
+
+    /* ── LEGEND ── */
+    #legend {
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+      font-size: 12px;
+      color: var(--text-muted);
+      padding: 8px 20px;
+      border-bottom: 1px solid var(--border);
+      background: var(--card);
+    }
+    .legend-item { display: flex; align-items: center; gap: 5px; }
+    .legend-dot { width: 12px; height: 12px; border-radius: 50%; }
+
+    /* ── LEAFLET custom popup ── */
+    .leaflet-popup-content { font-size: 13px; min-width: 180px; }
+    .popup-city { font-weight: 700; font-size: 15px; color: var(--blue); }
+    .popup-count { color: var(--text-muted); font-size: 12px; }
+
+    /* ── RESPONSIVE ── */
+    @media (max-width: 768px) {
+      #map-section { flex-direction: column; height: auto; }
+      #sidebar { width: 100%; height: 260px; border-left: none; border-top: 1px solid var(--border); }
+      #stats { gap: 12px; }
+      .stat-val { font-size: 18px; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- HEADER -->
+<div id="header">
+  <div class="brand">
+    <div>
+      <div class="brand-logo">ENDEAVOR ROMANIA</div>
+      <div class="brand-sub">Founder Pipeline Dashboard</div>
+    </div>
+  </div>
+  <div id="stats">
+    <div class="stat"><div class="stat-val" id="s-total">–</div><div class="stat-label">Companii</div></div>
+    <div class="stat"><div class="stat-val" id="s-high">–</div><div class="stat-label">Traction ridicat</div></div>
+    <div class="stat"><div class="stat-val" id="s-funded">–</div><div class="stat-label">Cu finanțare externă</div></div>
+    <div class="stat"><div class="stat-val" id="s-intl">–</div><div class="stat-label">Impact internațional</div></div>
+    <div class="stat"><div class="stat-val" id="s-funding">–</div><div class="stat-label">Total finanțat ($)</div></div>
+  </div>
+  <div id="updated">Actualizat: <span id="last-updated">–</span></div>
+</div>
+
+<!-- LEGEND -->
+<div id="legend">
+  <strong style="color:var(--text);margin-right:4px;">Bule pe hartă:</strong>
+  <div class="legend-item"><div class="legend-dot" style="background:#003DA5;opacity:0.9"></div> Cluj (click = detalii)</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#16A34A"></div> Traction ridicat</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#CA8A04"></div> Traction mediu</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#9CA3AF"></div> Traction redus / necunoscut</div>
+  <div style="margin-left:auto;font-size:11px;">Mărimea bulei = numărul de companii</div>
+</div>
+
+<!-- MAP + SIDEBAR -->
+<div id="map-section">
+  <div id="map"></div>
+  <div id="sidebar">
+    <div id="sidebar-header">
+      <span>📍</span>
+      <span id="sidebar-city-label">Selectează un oraș</span>
+      <span class="city-badge" id="sidebar-count" style="display:none"></span>
+    </div>
+    <div id="sidebar-list">
+      <div class="sidebar-empty">
+        <div class="icon">🗺️</div>
+        <div>Dă click pe un cerc de pe hartă pentru a vedea companiile din acel oraș.</div>
+        <div style="font-size:11px;margin-top:8px;color:#9CA3AF">Sau caută în tabelul de mai jos →</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- FILTER BAR -->
+<div id="filter-bar">
+  <input type="text"   id="f-search"  placeholder="🔍  Caută companie sau fondator..." />
+  <select id="f-sector"><option value="">Toate sectoarele</option></select>
+  <select id="f-stage"> <option value="">Toate etapele</option></select>
+  <select id="f-city">  <option value="">Toate orașele</option></select>
+  <select id="f-traction">
+    <option value="">Orice traction</option>
+    <option value="high">🟢 Traction ridicat</option>
+    <option value="medium">🟡 Traction mediu</option>
+    <option value="low">⚪ Traction redus</option>
+  </select>
+  <select id="f-intl">
+    <option value="">Oriunde</option>
+    <option value="true">🌍 Impact internațional</option>
+    <option value="false">🇷🇴 Piața locală</option>
+  </select>
+  <button class="btn-clear" onclick="clearFilters()">✕ Resetează</button>
+  <div id="filter-count"></div>
+</div>
+
+<!-- TABLE -->
+<div id="table-section">
+  <div id="table-title">Lista completă a companiilor</div>
+  <div id="table-wrapper">
+    <table>
+      <thead>
+        <tr>
+          <th onclick="sortTable('company')">Companie</th>
+          <th onclick="sortTable('founder')">Fondator(i)</th>
+          <th onclick="sortTable('city')">Oraș</th>
+          <th onclick="sortTable('sector')">Sector</th>
+          <th onclick="sortTable('stage')">Etapă</th>
+          <th onclick="sortTable('funding_total_usd')">Total finanțat</th>
+          <th onclick="sortTable('last_round_date')">Ultima rundă</th>
+          <th onclick="sortTable('traction')">Traction</th>
+          <th>Sursă</th>
+        </tr>
+      </thead>
+      <tbody id="table-body"></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════
+// DATA + STATE
+// ═══════════════════════════════════════════════════════
+let ALL_COMPANIES = [];
+let filtered = [];
+let sortKey = 'funding_total_usd';
+let sortDir = 'desc';
+let map, cityLayers = {};
+
+// ═══════════════════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════════════════
+async function init() {
+  try {
+    const res = await fetch('./data/founders.json');
+    const data = await res.json();
+    ALL_COMPANIES = data.companies || [];
+    document.getElementById('last-updated').textContent = data.metadata?.last_updated || '–';
+    populateFilters();
+    applyFilters();
+    buildMap();
+    updateStats(ALL_COMPANIES);
+  } catch (e) {
+    console.error('Error loading data:', e);
+    document.getElementById('table-body').innerHTML =
+      '<tr><td colspan="9" style="text-align:center;padding:40px;color:#DC2626">⚠️ Nu s-a putut încărca data/founders.json. Asigură-te că fișierul există.</td></tr>';
+  }
+}
+
+// ═══════════════════════════════════════════════════════
+// MAP
+// ═══════════════════════════════════════════════════════
+function buildMap() {
+  map = L.map('map', { zoomControl: true, scrollWheelZoom: true });
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '© <a href="https://openstreetmap.org">OpenStreetMap</a> contributors',
+    maxZoom: 18,
+  }).addTo(map);
+  map.setView([45.8, 24.9], 7);
+  renderMapBubbles(ALL_COMPANIES);
+}
+
+function tractionColor(companies) {
+  const highs = companies.filter(c => c.traction === 'high').length;
+  const total = companies.length;
+  if (highs / total > 0.4) return '#16A34A';
+  const meds = companies.filter(c => c.traction === 'medium').length;
+  if ((highs + meds) / total > 0.4) return '#CA8A04';
+  return '#6B7280';
+}
+
+function renderMapBubbles(companies) {
+  // clear old layers
+  Object.values(cityLayers).forEach(l => map.removeLayer(l));
+  cityLayers = {};
+
+  // group by city
+  const byCity = {};
+  companies.forEach(c => {
+    const key = c.city;
+    if (!byCity[key]) byCity[key] = { companies: [], lat: c.lat, lng: c.lng, city: c.city };
+    byCity[key].companies.push(c);
+  });
+
+  Object.values(byCity).forEach(group => {
+    const count = group.companies.length;
+    const radius = Math.max(14, Math.sqrt(count) * 12);
+    const color = tractionColor(group.companies);
+
+    const circle = L.circleMarker([group.lat, group.lng], {
+      radius,
+      fillColor: color,
+      color: '#fff',
+      weight: 2,
+      opacity: 1,
+      fillOpacity: 0.82,
+    }).addTo(map);
+
+    circle.bindTooltip(
+      `<div class="popup-city">${group.city}</div><div class="popup-count">${count} compani${count===1?'e':'i'}</div>`,
+      { permanent: false, direction: 'top', className: 'leaflet-tooltip-custom' }
+    );
+
+    circle.on('click', () => showSidebar(group.city, group.companies));
+    cityLayers[group.city] = circle;
+  });
+
+  // add number labels
+  Object.values(byCity).forEach(group => {
+    const count = group.companies.length;
+    const label = L.divIcon({
+      className: '',
+      html: `<div style="color:#fff;font-weight:700;font-size:${count>9?11:13}px;text-align:center;line-height:1;pointer-events:none;">${count}</div>`,
+      iconSize: [30, 20],
+      iconAnchor: [15, 10],
+    });
+    L.marker([group.lat, group.lng], { icon: label, interactive: false }).addTo(map);
+  });
+}
+
+// ═══════════════════════════════════════════════════════
+// SIDEBAR
+// ═══════════════════════════════════════════════════════
+function showSidebar(cityName, companies) {
+  document.getElementById('sidebar-city-label').textContent = cityName;
+  const countEl = document.getElementById('sidebar-count');
+  countEl.textContent = `${companies.length} compani${companies.length===1?'e':'i'}`;
+  countEl.style.display = 'inline';
+
+  const sorted = [...companies].sort((a,b) => {
+    const t = {high:0,medium:1,low:2};
+    return (t[a.traction]??2) - (t[b.traction]??2);
+  });
+
+  const list = document.getElementById('sidebar-list');
+  list.innerHTML = sorted.map(c => `
+    <div class="company-card" onclick="window.open('${c.website||'#'}','_blank')">
+      <div class="cc-top">
+        <div class="cc-name">${c.company}</div>
+        ${c.needs_verification ? '<span class="badge badge-verify">Verifică</span>' : ''}
+      </div>
+      <div class="cc-founder">👤 ${c.founder}</div>
+      <div class="cc-sector">🏷 ${c.sector}</div>
+      <div class="cc-badges">
+        <span class="badge ${stageBadgeClass(c.stage)}">${c.stage}</span>
+        <span class="badge traction-${c.traction}">
+          ${c.traction==='high'?'🟢':c.traction==='medium'?'🟡':'⚪'} ${c.traction}
+        </span>
+        ${c.international ? '<span class="badge badge-intl">🌍 Internațional</span>' : ''}
+      </div>
+      ${c.funding_total_usd > 0 ? `
+        <div style="margin-top:6px;display:flex;justify-content:space-between;align-items:center">
+          <span class="cc-amount">${formatMoney(c.funding_total_usd)}</span>
+          <span class="cc-date">${c.last_round_date || ''}</span>
+        </div>` : ''}
+      ${c.investors?.length ? `<div style="font-size:11px;color:#9CA3AF;margin-top:3px;">📌 ${c.investors.slice(0,2).join(', ')}</div>` : ''}
+    </div>
+  `).join('');
+}
+
+// ═══════════════════════════════════════════════════════
+// FILTERS
+// ═══════════════════════════════════════════════════════
+function populateFilters() {
+  const sectors = [...new Set(ALL_COMPANIES.map(c => c.sector))].sort();
+  const stages  = [...new Set(ALL_COMPANIES.map(c => c.stage))].sort();
+  const cities  = [...new Set(ALL_COMPANIES.map(c => c.city))].sort();
+
+  fill('f-sector', sectors);
+  fill('f-stage',  stages);
+  fill('f-city',   cities);
+}
+
+function fill(id, values) {
+  const sel = document.getElementById(id);
+  values.forEach(v => {
+    const o = document.createElement('option');
+    o.value = v; o.textContent = v;
+    sel.appendChild(o);
+  });
+  sel.addEventListener('change', applyFilters);
+}
+
+function applyFilters() {
+  const search  = document.getElementById('f-search').value.toLowerCase();
+  const sector  = document.getElementById('f-sector').value;
+  const stage   = document.getElementById('f-stage').value;
+  const city    = document.getElementById('f-city').value;
+  const traction= document.getElementById('f-traction').value;
+  const intl    = document.getElementById('f-intl').value;
+
+  filtered = ALL_COMPANIES.filter(c => {
+    if (search && !`${c.company} ${c.founder} ${c.description}`.toLowerCase().includes(search)) return false;
+    if (sector  && c.sector  !== sector)  return false;
+    if (stage   && c.stage   !== stage)   return false;
+    if (city    && c.city    !== city)    return false;
+    if (traction && c.traction !== traction) return false;
+    if (intl === 'true'  && !c.international) return false;
+    if (intl === 'false' && c.international)  return false;
+    return true;
+  });
+
+  renderTable(filtered);
+  renderMapBubbles(filtered);
+  document.getElementById('filter-count').textContent = `${filtered.length} din ${ALL_COMPANIES.length} companii`;
+}
+
+document.getElementById('f-search').addEventListener('input', applyFilters);
+
+function clearFilters() {
+  ['f-search'].forEach(id => document.getElementById(id).value = '');
+  ['f-sector','f-stage','f-city','f-traction','f-intl'].forEach(id => document.getElementById(id).selectedIndex = 0);
+  applyFilters();
+}
+
+// ═══════════════════════════════════════════════════════
+// TABLE
+// ═══════════════════════════════════════════════════════
+function renderTable(data) {
+  const sorted = [...data].sort((a, b) => {
+    let av = a[sortKey] ?? '', bv = b[sortKey] ?? '';
+    if (typeof av === 'string') av = av.toLowerCase();
+    if (typeof bv === 'string') bv = bv.toLowerCase();
+    if (av < bv) return sortDir === 'asc' ? -1 : 1;
+    if (av > bv) return sortDir === 'asc' ? 1 : -1;
+    return 0;
+  });
+
+  const tbody = document.getElementById('table-body');
+  tbody.innerHTML = sorted.map(c => `
+    <tr>
+      <td class="td-company">
+        ${c.website ? `<a href="${c.website}" target="_blank">${c.company}</a>` : c.company}
+        ${c.needs_verification ? ' <span class="badge badge-verify" style="font-size:9px;">verif.</span>' : ''}
+      </td>
+      <td>${c.founder}</td>
+      <td>${c.city}</td>
+      <td>${c.sector}</td>
+      <td><span class="badge ${stageBadgeClass(c.stage)}">${c.stage}</span></td>
+      <td class="td-amount">${c.funding_total_usd > 0 ? formatMoney(c.funding_total_usd) : '–'}</td>
+      <td class="td-date">${c.last_round_date || '–'}</td>
+      <td>
+        <span class="badge traction-${c.traction}">
+          ${c.traction==='high'?'🟢':c.traction==='medium'?'🟡':'⚪'} ${c.traction}
+        </span>
+      </td>
+      <td class="td-source">
+        ${c.source_url ? `<a href="${c.source_url}" target="_blank" style="color:var(--blue-light);text-decoration:none;">${c.source_name||'Sursă'}</a>` : (c.source_name||'–')}
+      </td>
+    </tr>
+  `).join('');
+
+  // update sort header indicators
+  document.querySelectorAll('thead th').forEach(th => {
+    th.classList.remove('sorted-asc','sorted-desc');
+  });
+}
+
+function sortTable(key) {
+  if (sortKey === key) {
+    sortDir = sortDir === 'asc' ? 'desc' : 'asc';
+  } else {
+    sortKey = key;
+    sortDir = key === 'funding_total_usd' ? 'desc' : 'asc';
+  }
+  renderTable(filtered);
+}
+
+// ═══════════════════════════════════════════════════════
+// STATS
+// ═══════════════════════════════════════════════════════
+function updateStats(data) {
+  document.getElementById('s-total').textContent = data.length;
+  document.getElementById('s-high').textContent  = data.filter(c => c.traction==='high').length;
+  document.getElementById('s-funded').textContent = data.filter(c => c.funding_total_usd > 0).length;
+  document.getElementById('s-intl').textContent  = data.filter(c => c.international).length;
+  const total = data.reduce((s,c) => s + (c.funding_total_usd||0), 0);
+  document.getElementById('s-funding').textContent = formatMoney(total);
+}
+
+// ═══════════════════════════════════════════════════════
+// HELPERS
+// ═══════════════════════════════════════════════════════
+function formatMoney(n) {
+  if (!n || n === 0) return '–';
+  if (n >= 1e9) return `$${(n/1e9).toFixed(1)}B`;
+  if (n >= 1e6) return `$${(n/1e6).toFixed(1)}M`;
+  if (n >= 1e3) return `$${(n/1e3).toFixed(0)}K`;
+  return `$${n}`;
+}
+
+function stageBadgeClass(stage) {
+  if (!stage) return 'badge-stage-nia';
+  const s = stage.toLowerCase();
+  if (s.includes('ipo'))      return 'badge-stage-ipo';
+  if (s.includes('series b') || s.includes('series c')) return 'badge-stage-series-b';
+  if (s.includes('series a')) return 'badge-stage-series-a';
+  if (s.includes('seed') || s.includes('pre-seed')) return 'badge-stage-seed';
+  if (s.includes('growth'))   return 'badge-stage-growth';
+  if (s.includes('bootstrap'))return 'badge-stage-bootstrap';
+  return 'badge-stage-nia';
+}
+
+// ═══════════════════════════════════════════════════════
+// LAUNCH
+// ═══════════════════════════════════════════════════════
+init();
+</script>
+</body>
+</html>
